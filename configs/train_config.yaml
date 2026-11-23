@@ -1,0 +1,24 @@
+data:
+  videos_dir: "./data/videos"
+  annotations_path: "./data/train.jsonl"
+  cache_dir: "./data/.frame_cache"
+  num_frames: 8
+  image_size: 384
+  max_text_len: 96
+  num_train_samples: 500   # Set to null or -1 for full dataset
+
+training:
+  micro_batch_size: 2
+  grad_accum_steps: 2
+  epochs: 3
+  lr_vision_memory: 1.5e-4
+  lr_slm_lora: 3.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  max_grad_norm: 1.0
+  save_dir: "./checkpoints_recurrent_vlm"
+  num_workers: 2
+  pin_memory: true
+  persistent_workers: true
+  prefetch_factor: 2
+  log_interval: 10

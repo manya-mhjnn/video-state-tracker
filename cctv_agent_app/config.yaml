@@ -1,0 +1,21 @@
+stream:
+  source: 0                        # Webcam index (0), RTSP URL ("rtsp://..."), or path to .mp4
+  buffer_duration_sec: 30          # Rolling window size in seconds
+  sample_fps: 2.0                  # FPS captured into buffer
+  image_size: 384                  # Resized dimension for SigLIP ViT
+  default_sample_frames: 8         # Number of frames fed into Recurrent Memory Cell
+
+model:
+  checkpoint_dir: "../checkpoints_recurrent_vlm/checkpoint_epoch_3"
+  slm_model_name: "Qwen/Qwen2.5-3B-Instruct"
+  vision_model_name: "google/siglip-so400m-patch14-384"
+  num_slots: 64
+  load_in_4bit: true
+
+agent:
+  name: "CCTV StateTracker Agent"
+  auto_monitor_interval_sec: 15
+  system_prompt: |
+    You are an intelligent AI surveillance agent connected directly to a live CCTV feed.
+    You have tools to inspect recent video frames, search temporal windows, and analyze traffic/security events.
+    Always cite the temporal window you analyzed and describe the visual evidence clearly.

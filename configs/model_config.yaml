@@ -1,0 +1,27 @@
+model:
+  slm_model_name: "Qwen/Qwen2.5-3B-Instruct"
+  vision_model_name: "google/siglip-so400m-patch14-384"
+  num_slots: 64
+  ortho_loss_weight: 0.05
+  load_in_4bit: true
+
+vision:
+  freeze_backbone: true
+  use_patch_merger: true
+  enable_timestamp_embed: true
+  enable_temporal_attention: true
+  enable_motion_filter: true
+  motion_keep_ratio: 0.25
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
