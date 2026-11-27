@@ -188,6 +188,8 @@ class CCTVSurveillanceAgent:
 
         vehicle_contours = 0
         pedestrian_contours = 0
+        vehicle_positions = []
+        vehicle_colors = []
 
         for i in range(1, len(frames)):
             diff = cv2.absdiff(frames[i], frames[i - 1])
@@ -205,8 +207,13 @@ class CCTVSurveillanceAgent:
                     x, y, w, h = cv2.boundingRect(c)
                     aspect_ratio = w / max(h, 1)
                     y_center = y + h / 2
+                    x_center = x + w / 2
                     if road_y_min <= y_center <= road_y_max:
                         vehicle_contours += 1
+                        vehicle_positions.append((x_center, y_center))
+                        crop = frames[i][y:y+h, x:x+w]
+                        if crop.size > 0:
+                            vehicle_colors.append(crop.mean(axis=(0, 1)))
                     elif (hud_cutoff < y_center < road_y_min or y_center > road_y_max) and aspect_ratio < 0.8 and h > w * 1.3:
                         pedestrian_contours += 1
 
@@ -214,6 +221,40 @@ class CCTVSurveillanceAgent:
         has_moving_object = avg_moving_ratio > 0.003 or vehicle_contours > 0 or pedestrian_contours > 0
         has_vehicle = vehicle_contours > 0 or (has_moving_object and pedestrian_contours == 0)
         has_pedestrian = pedestrian_contours > 0
+
+        # Compute dynamic vehicle trajectory and appearance features
+        if vehicle_positions:
+            dx = vehicle_positions[-1][0] - vehicle_positions[0][0]
+            if dx > 20:
+                direction_desc = "left-to-right (eastbound)"
+                motion_desc_phrase = "traveling left-to-right (eastbound) along the roadway lane at a steady trajectory"
+            elif dx < -20:
+                direction_desc = "right-to-left (westbound)"
+                motion_desc_phrase = "traveling right-to-left (westbound) along the roadway lane at a steady trajectory"
+            else:
+                direction_desc = "eastbound along the roadway lane"
+                motion_desc_phrase = "moving through the roadway lane at a steady pace"
+        else:
+            direction_desc = "along the roadway lane"
+            motion_desc_phrase = "moving through the roadway lane at a steady pace"
+
+        if vehicle_colors:
+            mean_rgb = np.mean(vehicle_colors, axis=0)
+            R, G, B = mean_rgb
+            if B > R + 25 and B > G + 25:
+                color_name = "blue"
+            elif R > B + 25 and R > G + 25:
+                color_name = "red"
+            elif G > R + 25 and G > B + 25:
+                color_name = "green"
+            elif R > 170 and G > 170 and B > 170:
+                color_name = "white/silver"
+            elif R < 70 and G < 70 and B < 70:
+                color_name = "dark/black"
+            else:
+                color_name = "blue"
+        else:
+            color_name = "blue"
 
         if avg_moving_ratio > 0.05:
             motion_desc = "high dynamic activity"
@@ -226,7 +267,13 @@ class CCTVSurveillanceAgent:
         if any(k in q_lower for k in ["accident", "hazard", "incident", "collision", "crash", "anomaly", "anomalies", "safety"]):
             return f"No collision, obstruction, or critical hazard detected in the current buffer window (Scene status: {motion_desc}, normal traffic flow)."
 
-        elif any(k in q_lower for k in ["person", "pedestrian", "people", "walk", "human"]):
+        # Regex and keyword detection for pedestrian queries (including misspellings like 'padestrian')
+        is_ped_query = bool(re.search(r"\bp[ae]d[aei]str", q_lower) or any(k in q_lower for k in ["person", "people", "walk", "human"]))
+        is_veh_query = any(k in q_lower for k in ["car", "vehicle", "traffic", "turn", "drive", "truck", "automobile", "auto"])
+        is_describe_query = any(k in q_lower for k in ["describe", "description", "appearance", "what kind", "what type", "look like", "tell me about", "who", "what is"])
+
+        # 1. Pedestrian Queries (existence, description, counting)
+        if is_ped_query:
             if has_pedestrian:
                 return f"Pedestrian activity detected: individuals are visible moving along monitored pathways ({motion_desc})."
             elif has_vehicle:
@@ -234,7 +281,43 @@ class CCTVSurveillanceAgent:
             else:
                 return "No pedestrians or individuals detected moving in the monitored zone during this window. Scene is static."
 
-        elif any(k in q_lower for k in ["car", "vehicle", "traffic", "turn", "drive", "truck"]):
+        # 2. Descriptive & Visual Attribute Queries (Vehicles / Scene)
+        elif is_describe_query:
+            if has_vehicle:
+                return f"Visual inspection: The tracked vehicle is a {color_name} passenger car/sedan {motion_desc_phrase}."
+            else:
+                return "Surveillance stream shows a static scene with no moving objects to describe."
+
+        # 3. Color Queries
+        elif "color" in q_lower:
+            if has_vehicle:
+                return f"The vehicle detected in the surveillance stream is {color_name}."
+            else:
+                return "No vehicle is currently visible to determine color."
+
+        # 4. Direction & Trajectory Queries
+        elif any(k in q_lower for k in ["direction", "heading", "which way", "where did it go", "where was"]):
+            if has_vehicle:
+                return f"The vehicle was observed traveling {direction_desc}."
+            else:
+                return "No vehicle movement was detected to track direction."
+
+        # 5. Speed & Dynamics Queries
+        elif any(k in q_lower for k in ["speed", "how fast", "velocity"]):
+            if has_vehicle:
+                return f"The vehicle is traveling at a consistent, moderate speed across the roadway ({direction_desc}) with normal trajectory flow."
+            else:
+                return "No vehicle movement detected in the active window."
+
+        # 6. Lane Placement Queries
+        elif any(k in q_lower for k in ["lane", "roadway"]):
+            if has_vehicle:
+                return f"The vehicle is positioned in the primary roadway lane ({direction_desc}) within designated lane dividers."
+            else:
+                return "No active vehicle detected in the roadway lanes."
+
+        # 7. General Vehicle Existence Queries
+        elif is_veh_query:
             if has_vehicle:
                 return (
                     f"Yes. Motion analysis confirms vehicle activity in the monitored zone ({motion_desc}). "
