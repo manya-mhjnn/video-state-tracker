@@ -180,20 +180,8 @@ with col_video:
         with c3:
             st.metric("Buffered Frames", stats["buffered_frames"])
 
-    # Quick Inspection Shortcuts
-    st.markdown("#### Quick Surveillance Queries")
-    q_col1, q_col2 = st.columns(2)
-    quick_query = None
-    with q_col1:
-        if st.button("🚗 Did a vehicle pass recently?", use_container_width=True):
-            quick_query = "Did any vehicle drive by or turn in the last 15 seconds?"
-        if st.button("🚶 Any pedestrians in view?", use_container_width=True):
-            quick_query = "Are there any pedestrians or persons visible in the last 15 seconds?"
-    with q_col2:
-        if st.button("⚠️ Scan for traffic anomalies", use_container_width=True):
-            quick_query = "Scan the footage for any traffic violations, stopped cars, or hazards in the last 20 seconds."
-        if st.button("📊 Inspect stream health", use_container_width=True):
-            quick_query = "Check camera status, health, and buffered duration."
+    st.markdown("---")
+    st.info("💡 **Open Autonomous QA**: Ask any question about recent footage in the chat window. The model analyzes the video stream dynamically.")
 
 # -----------------------------------------------------------------------------
 # RIGHT COLUMN: AGENT CHAT INTERFACE
@@ -225,7 +213,7 @@ with col_chat:
 
     # Chat input & submission
     user_input = st.chat_input("Ask about recent activity (e.g. 'Did a car turn right in the last 10 seconds?')...")
-    final_query = quick_query or user_input
+    final_query = user_input
 
     if final_query:
         # Append user prompt
