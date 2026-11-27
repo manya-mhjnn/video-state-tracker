@@ -16,6 +16,10 @@ venv/
 checkpoints/
 checkpoints_recurrent_vlm/
 my_surveillance_slm_checkpoint/
+recurrent_vlm_final_weights/
+
+# OS
+.DS_Store
 
 # Data and Cache
 .frame_cache/

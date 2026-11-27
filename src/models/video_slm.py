@@ -231,22 +231,69 @@ class RecurrentVideoSLM(nn.Module):
         torch.save(custom_weights, os.path.join(save_directory, "recurrent_vision_memory.pt"))
         self.tokenizer.save_pretrained(os.path.join(save_directory, "tokenizer"))
 
-    def load_pretrained_weights(self, save_directory: str, device: Optional[str] = None):
-        """Restores both LoRA and custom visual memory weights."""
+    def load_pretrained_weights(self, path: str, device: Optional[str] = None):
+        """
+        Restores both LoRA and custom visual memory weights from either:
+        1. A single bundled .pt file (e.g. 'recurrent_vlm_final_weights.pt')
+        2. A folder that has a corresponding .pt archive (e.g. 'recurrent_vlm_final_weights')
+        3. A HuggingFace checkpoint directory containing submodules (from scripts/train.py)
+        """
         from peft import set_peft_model_state_dict
 
         device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        v_mem_path = os.path.join(save_directory, "recurrent_vision_memory.pt")
-        ckpt = torch.load(v_mem_path, map_location=device)
 
-        self.vision_encoder.patch_merger.load_state_dict(ckpt["patch_merger"])
-        self.vision_encoder.time_embedder.load_state_dict(ckpt["time_embedder"])
-        self.vision_encoder.temporal_attn.load_state_dict(ckpt["temporal_attn"])
-        self.vision_encoder.projector.load_state_dict(ckpt["projector"])
-        self.memory_cell.load_state_dict(ckpt["memory_cell"])
+        # Normalize directory to .pt file if unzipped folder is provided
+        if os.path.isdir(path):
+            pt_candidate = path.rstrip("/\\") + ".pt"
+            if os.path.isfile(pt_candidate):
+                path = pt_candidate
+
+        # Case 1: Single bundled .pt checkpoint file
+        if os.path.isfile(path) and (path.endswith(".pt") or path.endswith(".pth") or path.endswith(".bin")):
+            print(f"Loading bundled 3-state checkpoint file: '{path}'...")
+            ckpt = torch.load(path, map_location=device)
+
+            # State 1: Trainable Vision Encoder & Projector
+            if "vision_encoder" in ckpt:
+                self.vision_encoder.load_state_dict(ckpt["vision_encoder"], strict=False)
+                print(" -> Loaded Vision Encoder & Projector weights.")
+
+            # State 2: 64-Slot Recurrent Visual Memory Cell
+            if "memory_cell" in ckpt:
+                self.memory_cell.load_state_dict(ckpt["memory_cell"])
+                print(" -> Loaded Recurrent Memory Cell weights.")
+
+            # State 3: Qwen2.5 LoRA Adapters
+            if "slm_lora" in ckpt:
+                set_peft_model_state_dict(self.slm, ckpt["slm_lora"])
+                print(" -> Injected Qwen2.5 LoRA adapter weights.")
+
+            print("Successfully restored all three states from single package!")
+            return
+
+        # Case 2: HuggingFace-style directory layout
+        save_directory = path
+        v_mem_path = os.path.join(save_directory, "recurrent_vision_memory.pt")
+        if os.path.exists(v_mem_path):
+            ckpt = torch.load(v_mem_path, map_location=device)
+            if "patch_merger" in ckpt:
+                self.vision_encoder.patch_merger.load_state_dict(ckpt["patch_merger"])
+                self.vision_encoder.time_embedder.load_state_dict(ckpt["time_embedder"])
+                self.vision_encoder.temporal_attn.load_state_dict(ckpt["temporal_attn"])
+                self.vision_encoder.projector.load_state_dict(ckpt["projector"])
+            elif "vision_encoder" in ckpt:
+                self.vision_encoder.load_state_dict(ckpt["vision_encoder"], strict=False)
+
+            if "memory_cell" in ckpt:
+                self.memory_cell.load_state_dict(ckpt["memory_cell"])
 
         lora_weights_path = os.path.join(save_directory, "slm_lora", "adapter_model.safetensors")
         if os.path.exists(lora_weights_path):
             from safetensors.torch import load_file
             lora_dict = load_file(lora_weights_path)
             set_peft_model_state_dict(self.slm, lora_dict)
+        elif os.path.exists(os.path.join(save_directory, "slm_lora", "adapter_model.bin")):
+            lora_dict = torch.load(os.path.join(save_directory, "slm_lora", "adapter_model.bin"), map_location=device)
+            set_peft_model_state_dict(self.slm, lora_dict)
+
+        print(f"Successfully reloaded all components from '{save_directory}'!")

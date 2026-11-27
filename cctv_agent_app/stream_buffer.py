@@ -44,10 +44,17 @@ class CCTVStreamBuffer:
         self.error_message = ""
 
         self.transform = T.Compose([
-            T.ToTensor(),
             T.Resize((image_size, image_size), interpolation=InterpolationMode.BICUBIC, antialias=True),
             T.Normalize(mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5))
         ])
+
+    def _frame_to_tensor(self, frame_rgb: np.ndarray) -> torch.Tensor:
+        try:
+            tensor_frame = torch.from_numpy(frame_rgb.transpose((2, 0, 1))).float().div(255.0)
+        except Exception:
+            tensor_frame = torch.frombuffer(frame_rgb.tobytes(), dtype=torch.uint8).reshape(frame_rgb.shape)
+            tensor_frame = tensor_frame.permute(2, 0, 1).contiguous().float().div(255.0)
+        return self.transform(tensor_frame)
 
     def start(self):
         if self.running:
@@ -102,7 +109,7 @@ class CCTVStreamBuffer:
 
                 # Sample into rolling memory buffer
                 if now - last_sample_time >= sample_interval:
-                    tensor_frame = self.transform(frame_rgb)
+                    tensor_frame = self._frame_to_tensor(frame_rgb)
                     with self.lock:
                         self.buffer.append((now, tensor_frame, frame_rgb))
                     last_sample_time = now

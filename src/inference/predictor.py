@@ -1,5 +1,5 @@
 import os
-from typing import Optional, List
+from typing import Optional
 import cv2
 import numpy as np
 import torch

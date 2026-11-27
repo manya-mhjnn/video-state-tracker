@@ -1,10 +1,8 @@
 import os
 import sys
-import time
+from typing import Optional
 import yaml
 import streamlit as st
-import numpy as np
-from PIL import Image
 
 # Add current and parent directory to path
 sys.path.append(os.path.dirname(__file__))
@@ -49,6 +47,31 @@ def load_config():
         "model": {"checkpoint_dir": "../checkpoints_recurrent_vlm/checkpoint_epoch_3"}
     }
 
+def resolve_checkpoint_path(raw_path: Optional[str] = None) -> str:
+    """Finds existing weights directory or .pt file across common project locations."""
+    app_dir = os.path.dirname(__file__)
+    project_root = os.path.abspath(os.path.join(app_dir, ".."))
+    default_target = os.path.join(project_root, "checkpoints_recurrent_vlm", "checkpoint_epoch_3")
+
+    candidates = []
+    if raw_path:
+        candidates.append(raw_path)
+        candidates.append(os.path.join(app_dir, raw_path))
+        candidates.append(os.path.join(project_root, raw_path.lstrip("../")))
+    
+    candidates.extend([
+        default_target,
+        os.path.join(project_root, "checkpoints_recurrent_vlm", "checkpoint_epoch_2"),
+        os.path.join(project_root, "checkpoints_recurrent_vlm", "checkpoint_epoch_1"),
+        os.path.join(project_root, "recurrent_vlm_final_weights.pt"),
+        os.path.join(app_dir, "recurrent_vlm_final_weights.pt"),
+    ])
+
+    for c in candidates:
+        if c and os.path.exists(c):
+            return os.path.abspath(c)
+    return default_target
+
 config = load_config()
 
 if "stream_buffer" not in st.session_state:
@@ -77,10 +100,22 @@ with st.sidebar:
     elif stream_type == "RTSP / IP Camera URL":
         source_input = st.text_input("RTSP URL", "rtsp://admin:password@192.168.1.100:554/stream1")
     else:
-        source_input = st.text_input("Video File Path", "test_cctv.mp4")
+        default_video = os.path.join(os.path.dirname(__file__), "test_cctv.mp4") if os.path.exists(os.path.join(os.path.dirname(__file__), "test_cctv.mp4")) else "test_cctv.mp4"
+        source_input = st.text_input("Video File Path", default_video)
 
     buffer_seconds = st.slider("Buffer Window (seconds)", min_value=10, max_value=60, value=config["stream"]["buffer_duration_sec"])
 
+    st.markdown("---")
+    st.subheader("2. Model Checkpoint & Weights")
+    detected_ckpt = resolve_checkpoint_path(config["model"].get("checkpoint_dir"))
+    ckpt_path = st.text_input("Weights Path (Directory or .pt file)", value=detected_ckpt)
+    has_ckpt = os.path.exists(ckpt_path) if ckpt_path else False
+    if has_ckpt:
+        st.success(f"✅ Checkpoint detected: `{os.path.basename(ckpt_path)}`")
+    else:
+        st.info("💡 No checkpoint found at path. Running in Agent Simulation / Heuristic mode.")
+
+    st.markdown("---")
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
         if st.button("▶ Connect", use_container_width=True):
@@ -96,7 +131,7 @@ with st.sidebar:
             st.session_state.active_source = str(source_input)
             st.session_state.agent = CCTVSurveillanceAgent(
                 stream_buffer=st.session_state.stream_buffer,
-                checkpoint_dir=config["model"].get("checkpoint_dir")
+                checkpoint_dir=ckpt_path if has_ckpt else None
             )
             st.success("Connected!")
             st.rerun()
@@ -108,15 +143,6 @@ with st.sidebar:
                 st.session_state.stream_buffer = None
                 st.session_state.agent = None
             st.rerun()
-
-    st.markdown("---")
-    st.subheader("2. Model Status")
-    ckpt_path = config["model"].get("checkpoint_dir")
-    has_ckpt = os.path.exists(ckpt_path) if ckpt_path else False
-    if has_ckpt:
-        st.success(f"Checkpoint detected: `{os.path.basename(ckpt_path)}`")
-    else:
-        st.info("💡 Running in Agent Simulation / Heuristic mode. Fine-tune weights via `python scripts/train.py` to enable full neural inference.")
 
 
 # =============================================================================
