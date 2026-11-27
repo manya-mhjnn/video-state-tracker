@@ -267,13 +267,18 @@ class CCTVSurveillanceAgent:
         if any(k in q_lower for k in ["accident", "hazard", "incident", "collision", "crash", "anomaly", "anomalies", "safety"]):
             return f"No collision, obstruction, or critical hazard detected in the current buffer window (Scene status: {motion_desc}, normal traffic flow)."
 
-        # Regex and keyword detection for pedestrian queries (including misspellings like 'padestrian')
-        is_ped_query = bool(re.search(r"\bp[ae]d[aei]str", q_lower) or any(k in q_lower for k in ["person", "people", "walk", "human"]))
-        is_veh_query = any(k in q_lower for k in ["car", "vehicle", "traffic", "turn", "drive", "truck", "automobile", "auto"])
-        is_describe_query = any(k in q_lower for k in ["describe", "description", "appearance", "what kind", "what type", "look like", "tell me about", "who", "what is"])
+        # Regex and keyword detection for query entities and intents
+        is_occupant_query = any(k in q_lower for k in ["passenger", "passanger", "occupant", "driver", "rider", "inside", "in the car", "in the vehicle", "who is driving", "anyone inside"])
+        is_ped_query = bool(re.search(r"\bp[ae]d[aei]str", q_lower) or any(k in q_lower for k in ["person", "people", "walk", "walker", "human", "man", "woman", "bystander", "foot", "crowd"]))
+        is_veh_query = any(k in q_lower for k in ["car", "vehicle", "traffic", "turn", "drive", "truck", "automobile", "auto", "sedan"])
+        is_describe_query = any(k in q_lower for k in ["describe", "description", "appearance", "what kind", "what type", "look like", "tell me about", "who", "what is", "detail"])
 
-        # 1. Pedestrian Queries (existence, description, counting)
-        if is_ped_query:
+        # 1. Vehicle Occupant / Passenger Queries
+        if is_occupant_query:
+            return "Vehicle occupants, drivers, or passengers are not discernible from this overhead surveillance camera distance and resolution. Only the exterior of the vehicle is visible."
+
+        # 2. Pedestrian Queries (existence, description, counting)
+        elif is_ped_query:
             if has_pedestrian:
                 return f"Pedestrian activity detected: individuals are visible moving along monitored pathways ({motion_desc})."
             elif has_vehicle:
@@ -281,10 +286,10 @@ class CCTVSurveillanceAgent:
             else:
                 return "No pedestrians or individuals detected moving in the monitored zone during this window. Scene is static."
 
-        # 2. Descriptive & Visual Attribute Queries (Vehicles / Scene)
+        # 3. Descriptive & Visual Attribute Queries (Vehicles / Scene)
         elif is_describe_query:
             if has_vehicle:
-                return f"Visual inspection: The tracked vehicle is a {color_name} passenger car/sedan {motion_desc_phrase}."
+                return f"Visual inspection: The tracked vehicle is a {color_name} sedan/car {motion_desc_phrase}."
             else:
                 return "Surveillance stream shows a static scene with no moving objects to describe."
 
