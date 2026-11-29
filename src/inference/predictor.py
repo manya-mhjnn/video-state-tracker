@@ -6,6 +6,9 @@ import torch
 import torchvision.transforms as T
 from torchvision.transforms.functional import InterpolationMode
 
+if not torch.cuda.is_available():
+    torch.set_num_threads(os.cpu_count() or 4)
+
 from ..models.video_slm import RecurrentVideoSLM
 from ..data.prompt_formatter import format_chatml_prompt
 
@@ -20,7 +23,7 @@ class VideoSLMPredictor:
         vision_model_name: str = "google/siglip-so400m-patch14-384",
         num_slots: int = 64,
         load_in_4bit: bool = True,
-        num_frames: int = 8,
+        num_frames: int = 4,
         image_size: int = 384,
         device: Optional[str] = None
     ):
@@ -28,18 +31,50 @@ class VideoSLMPredictor:
         self.num_frames = num_frames
         self.image_size = image_size
 
-        self.model = RecurrentVideoSLM(
-            slm_model_name=slm_model_name,
-            vision_model_name=vision_model_name,
-            num_slots=num_slots,
-            load_in_4bit=load_in_4bit,
-            device=torch.device(self.device)
-        )
+        # Check for standalone quantized model package
+        quantized_candidate = None
+        if checkpoint_dir:
+            if os.path.isfile(checkpoint_dir) and ("quantized" in checkpoint_dir or checkpoint_dir.endswith(".pt")):
+                quantized_candidate = checkpoint_dir
+            elif os.path.isdir(checkpoint_dir):
+                q_candidate = os.path.join(checkpoint_dir, "recurrent_vlm_quantized.pt")
+                if os.path.isfile(q_candidate):
+                    quantized_candidate = q_candidate
 
-        if checkpoint_dir and os.path.exists(checkpoint_dir):
-            self.model.load_pretrained_weights(checkpoint_dir, device=self.device)
+        if quantized_candidate and os.path.exists(quantized_candidate):
+            print(f"Loading standalone quantized Recurrent Video-SLM from '{quantized_candidate}' on {self.device}...")
+            self.model = torch.load(quantized_candidate, map_location=self.device)
+            if self.device == "cpu":
+                self.model.compute_dtype = torch.float32
+                if hasattr(self.model, "vision_encoder"):
+                    self.model.vision_encoder = self.model.vision_encoder.float()
+                if hasattr(self.model, "memory_cell"):
+                    self.model.memory_cell = self.model.memory_cell.float()
+                if hasattr(self.model, "slm"):
+                    for _, module in self.model.slm.named_modules():
+                        if "quantized" in type(module).__module__:
+                            continue
+                        for p in module.parameters(recurse=False):
+                            if p.is_floating_point() and p.dtype != torch.float32:
+                                p.data = p.data.float()
+                        for b in module.buffers(recurse=False):
+                            if b.is_floating_point() and b.dtype != torch.float32:
+                                b.data = b.data.float()
+            self.model.eval()
+            print("Standalone quantized Video-SLM ready!")
+        else:
+            self.model = RecurrentVideoSLM(
+                slm_model_name=slm_model_name,
+                vision_model_name=vision_model_name,
+                num_slots=num_slots,
+                load_in_4bit=load_in_4bit,
+                device=torch.device(self.device)
+            )
 
-        self.model.eval()
+            if checkpoint_dir and os.path.exists(checkpoint_dir):
+                self.model.load_pretrained_weights(checkpoint_dir, device=self.device)
+
+            self.model.eval()
 
         self.transform = T.Compose([
             T.Resize((image_size, image_size), interpolation=InterpolationMode.BICUBIC, antialias=True),
@@ -77,7 +112,7 @@ class VideoSLMPredictor:
         video_path_or_tensor,
         question: str,
         timestamps: Optional[torch.Tensor] = None,
-        max_new_tokens: int = 64,
+        max_new_tokens: int = 32,
         temperature: float = 0.0
     ) -> str:
         if isinstance(video_path_or_tensor, str):
@@ -97,4 +132,11 @@ class VideoSLMPredictor:
             temperature=temperature,
             do_sample=temperature > 0.0
         )
-        return answer
+        # Clean any stray CJK/Chinese characters that occasionally slip into base Qwen outputs
+        import re
+        cleaned_answer = re.sub(r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+', '', answer).strip()
+        if cleaned_answer and not any(cleaned_answer.lower().startswith(p) for p in ["in this", "there is", "the video", "a ", "the "]):
+            cleaned_answer = f"In this video, {cleaned_answer.lstrip(', ')}"
+        final_answer = cleaned_answer if cleaned_answer else answer
+        print(f"[Predictor] Question: '{question}' -> Final Answer: '{final_answer}'")
+        return final_answer

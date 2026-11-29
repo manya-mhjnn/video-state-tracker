@@ -63,6 +63,7 @@ def resolve_checkpoint_path(raw_path: Optional[str] = None) -> str:
         default_target,
         os.path.join(project_root, "checkpoints_recurrent_vlm", "checkpoint_epoch_2"),
         os.path.join(project_root, "checkpoints_recurrent_vlm", "checkpoint_epoch_1"),
+        os.path.join(project_root, "recurrent_vlm_standalone_weights"),
         os.path.join(project_root, "recurrent_vlm_final_weights.pt"),
         os.path.join(app_dir, "recurrent_vlm_final_weights.pt"),
     ])
@@ -100,8 +101,29 @@ with st.sidebar:
     elif stream_type == "RTSP / IP Camera URL":
         source_input = st.text_input("RTSP URL", "rtsp://admin:password@192.168.1.100:554/stream1")
     else:
-        default_video = os.path.join(os.path.dirname(__file__), "test_cctv.mp4") if os.path.exists(os.path.join(os.path.dirname(__file__), "test_cctv.mp4")) else "test_cctv.mp4"
-        source_input = st.text_input("Video File Path", default_video)
+        app_dir = os.path.dirname(__file__)
+        shop_path = os.path.join(app_dir, "test_cctv_shop.mp4")
+        complex_path = os.path.join(app_dir, "test_cctv_complex.mp4")
+        simple_path = os.path.join(app_dir, "test_cctv.mp4")
+
+        video_scenario = st.selectbox(
+            "Surveillance Video Scenario",
+            [
+                "🏪 Shop / Retail Store (Corner Wall-Mounted Camera)",
+                "🚗💥🚶 Roadway: Traffic, Pedestrians & Collision",
+                "🚗 Simple: Single Vehicle Baseline",
+                "📁 Custom File Path"
+            ]
+        )
+        if video_scenario.startswith("🏪 Shop"):
+            source_input = shop_path if os.path.exists(shop_path) else "cctv_agent_app/test_cctv_shop.mp4"
+        elif video_scenario.startswith("🚗💥🚶"):
+            source_input = complex_path if os.path.exists(complex_path) else "cctv_agent_app/test_cctv_complex.mp4"
+        elif video_scenario.startswith("🚗 Simple"):
+            source_input = simple_path if os.path.exists(simple_path) else "cctv_agent_app/test_cctv.mp4"
+        else:
+            default_video = shop_path if os.path.exists(shop_path) else complex_path
+            source_input = st.text_input("Video File Path", default_video)
 
     buffer_seconds = st.slider("Buffer Window (seconds)", min_value=10, max_value=60, value=config["stream"]["buffer_duration_sec"])
 
@@ -119,8 +141,15 @@ with st.sidebar:
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
         if st.button("▶ Connect", use_container_width=True):
+            if isinstance(source_input, str) and source_input.lower().startswith("rstp://"):
+                source_input = "rtsp://" + source_input[7:]
+
+            if st.session_state.agent:
+                st.session_state.agent.clear_memory_slots()
             if st.session_state.stream_buffer:
                 st.session_state.stream_buffer.stop()
+                st.session_state.stream_buffer.clear()
+
             st.session_state.stream_buffer = CCTVStreamBuffer(
                 source=source_input,
                 buffer_duration_sec=buffer_seconds,
@@ -133,13 +162,17 @@ with st.sidebar:
                 stream_buffer=st.session_state.stream_buffer,
                 checkpoint_dir=ckpt_path if has_ckpt else None
             )
-            st.success("Connected!")
+            st.session_state.agent.clear_memory_slots()
+            st.success("Connected! Memory slots cleared.")
             st.rerun()
 
     with col_btn2:
         if st.button("⏹ Disconnect", use_container_width=True):
+            if st.session_state.agent:
+                st.session_state.agent.clear_memory_slots()
             if st.session_state.stream_buffer:
                 st.session_state.stream_buffer.stop()
+                st.session_state.stream_buffer.clear()
                 st.session_state.stream_buffer = None
                 st.session_state.agent = None
             st.rerun()
@@ -169,19 +202,9 @@ with col_video:
     else:
         st.warning("No camera stream connected. Select a source in the sidebar and click **Connect**.")
 
-    # Telemetry badges
-    if buffer:
-        stats = buffer.get_stats()
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            st.metric("Stream Status", "ONLINE" if stats["is_connected"] else "OFFLINE")
-        with c2:
-            st.metric("Buffer Duration", f"{stats['buffered_seconds']}s")
-        with c3:
-            st.metric("Buffered Frames", stats["buffered_frames"])
 
-    st.markdown("---")
-    st.info("💡 **Open Autonomous QA**: Ask any question about recent footage in the chat window. The model analyzes the video stream dynamically.")
+
+
 
 # -----------------------------------------------------------------------------
 # RIGHT COLUMN: AGENT CHAT INTERFACE

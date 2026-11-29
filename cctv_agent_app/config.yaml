@@ -6,7 +6,7 @@ stream:
   default_sample_frames: 8         # Number of frames fed into Recurrent Memory Cell
 
 model:
-  checkpoint_dir: "../recurrent_vlm_final_weights.pt"
+  checkpoint_dir: "../cctv_slm_quantized/recurrent_vlm_quantized.pt"
   slm_model_name: "Qwen/Qwen2.5-3B-Instruct"
   vision_model_name: "google/siglip-so400m-patch14-384"
   num_slots: 64

@@ -1,7 +1,17 @@
+import os
+import sys
+import argparse
 import cv2
 import numpy as np
 import time
-import argparse
+
+try:
+    from .generate_complex_cctv import generate_complex_cctv_video
+except (ImportError, ValueError):
+    try:
+        from generate_complex_cctv import generate_complex_cctv_video
+    except ImportError:
+        generate_complex_cctv_video = None
 
 
 def generate_synthetic_cctv_video(output_path: str = "test_cctv.mp4", duration_sec: int = 20, fps: int = 15):
@@ -36,12 +46,14 @@ def generate_synthetic_cctv_video(output_path: str = "test_cctv.mp4", duration_s
         # Car windows
         cv2.rectangle(frame, (actual_x + 15, road_top + 25), (actual_x + 45, road_top + 45), (240, 240, 240), -1)
 
-        # Overhead CCTV HUD text
+        # Overhead CCTV HUD text (clean non-overlapping)
         timestamp_str = time.strftime("%Y-%m-%d %H:%M:%S") + f".{int((i % fps) / fps * 1000):03d}"
-        cv2.putText(frame, f"CAM-01 [ZONE-A NORTH]  {timestamp_str}", (20, 30),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
-        cv2.putText(frame, f"REC [LIVE]  FPS: {fps}", (20, 60),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
+        cv2.putText(frame, "CAM-01 [ZONE-A NORTH]", (15, 25),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 0), 1, cv2.LINE_AA)
+        cv2.putText(frame, timestamp_str, (width - 230, 25),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(frame, f"REC [LIVE]  FPS: {fps}", (15, 50),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 0, 255), 1, cv2.LINE_AA)
 
         out.write(frame)
 
@@ -51,7 +63,13 @@ def generate_synthetic_cctv_video(output_path: str = "test_cctv.mp4", duration_s
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=str, default="test_cctv.mp4")
-    parser.add_argument("--duration", type=int, default=20)
+    parser.add_argument("--output", type=str, default="test_cctv_complex.mp4")
+    parser.add_argument("--duration", type=int, default=25)
+    parser.add_argument("--fps", type=int, default=20)
+    parser.add_argument("--simple", action="store_true", help="Generate simple baseline single-car video instead of complex video")
     args = parser.parse_args()
-    generate_synthetic_cctv_video(output_path=args.output, duration_sec=args.duration)
+
+    if args.simple or generate_complex_cctv_video is None:
+        generate_synthetic_cctv_video(output_path=args.output, duration_sec=args.duration, fps=args.fps)
+    else:
+        generate_complex_cctv_video(output_path=args.output, duration_sec=args.duration, fps=args.fps)

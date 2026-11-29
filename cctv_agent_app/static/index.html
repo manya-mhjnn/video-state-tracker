@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edge CCTV Agentic Surveillance</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#1e3a8a',
+            },
+            edge: {
+              bg: '#0B0F17',
+              card: '#131B2A',
+              border: '#1E293B',
+              accent: '#10B981',
+              warning: '#F59E0B',
+              danger: '#EF4444'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    .pulse-dot {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: .4; transform: scale(0.9); }
+    }
+  </style>
+</head>
+<body class="bg-edge-bg text-slate-100 min-h-screen flex flex-col font-sans antialiased select-none">
+
+  <!-- TOP APP BAR -->
+  <header class="bg-edge-card border-b border-edge-border px-6 py-3.5 flex items-center justify-between sticky top-0 z-40">
+    <div class="flex items-center space-x-3">
+      <div class="w-9 h-9 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+        <i data-lucide="cctv" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="flex items-center space-x-2">
+          <h1 class="text-base font-bold tracking-tight text-white uppercase font-mono">EDGE CCTV AGENT</h1>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            LIVE
+          </span>
+        </div>
+        <p class="text-xs text-slate-400">Recurrent Video-SLM &bull; Continuous Memory Cell (64 Slots)</p>
+      </div>
+    </div>
+
+    <!-- Telemetry status pills -->
+    <div class="flex items-center space-x-3 text-xs">
+      <div class="hidden md:flex items-center space-x-2 bg-slate-800/60 border border-edge-border px-3 py-1.5 rounded-md text-slate-300">
+        <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-400"></i>
+        <span>Backend: <span id="telemetry-device" class="font-mono text-white font-semibold">Detecting...</span></span>
+      </div>
+
+      <div class="hidden sm:flex items-center space-x-2 bg-slate-800/60 border border-edge-border px-3 py-1.5 rounded-md text-slate-300">
+        <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-purple-400"></i>
+        <span>Memory Slots: <span class="font-mono text-emerald-400 font-semibold">64 Active</span></span>
+      </div>
+
+      <button onclick="clearMemorySlots()" class="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-1.5 rounded-md border border-edge-border transition font-medium" title="Clear all 64 continuous visual memory slots">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span>Reset Memory</span>
+      </button>
+
+      <button onclick="toggleSourceModal()" class="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-md transition font-medium">
+        <i data-lucide="video" class="w-3.5 h-3.5"></i>
+        <span>Switch Camera</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN DUAL-PANE WORKSPACE -->
+  <main class="flex-1 p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 max-w-[1700px] w-full mx-auto">
+    
+    <!-- LEFT: VIDEO STREAM & TELEMETRY (7 Columns) -->
+    <section class="lg:col-span-7 flex flex-col space-y-4">
+      
+      <!-- Video Monitor Card -->
+      <div class="bg-edge-card border border-edge-border rounded-xl overflow-hidden shadow-2xl flex flex-col">
+        <!-- Feed Header -->
+        <div class="bg-slate-900/80 px-4 py-2.5 border-b border-edge-border flex items-center justify-between text-xs">
+          <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span class="font-mono text-slate-300 font-semibold uppercase" id="active-source-name">Shop CCTV</span>
+            <span class="text-slate-500">|</span>
+            <span class="text-slate-400 font-mono">384x384 @ 2.0 FPS Buffer</span>
+          </div>
+          <div class="flex items-center space-x-3 text-slate-400 font-mono">
+            <span id="buffer-stats">Buffered: 0s / 0 frames</span>
+            <button onclick="reloadStream()" class="hover:text-white transition" title="Refresh Feed">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Video Player Box -->
+        <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden group">
+          <img id="live-video" src="/video_feed" alt="Live CCTV Feed" class="w-full h-full object-contain" onerror="handleStreamError(this)" />
+          
+          <!-- Live Overlay HUD Badge -->
+          <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded border border-white/10 text-[11px] font-mono text-emerald-400 flex items-center space-x-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span>LIVE CAMERA FEED</span>
+          </div>
+          <div class="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded border border-white/10 text-[11px] font-mono text-slate-300">
+            <span id="overlay-timestamp">--:--:--</span>
+          </div>
+        </div>
+
+        <!-- Video Telemetry Bar -->
+        <div class="p-3.5 bg-slate-900/40 border-t border-edge-border grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="bg-slate-800/40 p-2 rounded border border-edge-border/50">
+            <p class="text-slate-400 text-[10px] uppercase font-semibold">Sampling Engine</p>
+            <p class="font-mono text-slate-200 mt-0.5">Continuous Fourier</p>
+          </div>
+          <div class="bg-slate-800/40 p-2 rounded border border-edge-border/50">
+            <p class="text-slate-400 text-[10px] uppercase font-semibold">Temporal Attention</p>
+            <p class="font-mono text-slate-200 mt-0.5">Factorized 2D+1D</p>
+          </div>
+          <div class="bg-slate-800/40 p-2 rounded border border-edge-border/50">
+            <p class="text-slate-400 text-[10px] uppercase font-semibold">Memory Compression</p>
+            <p class="font-mono text-emerald-400 mt-0.5">64 Slots (196 tk/f)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Commands -->
+      <div class="bg-edge-card border border-edge-border rounded-xl p-4">
+        <h3 class="text-xs font-semibold uppercase text-slate-400 tracking-wider mb-2.5 flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-400"></i>
+          Quick Edge Commands
+        </h3>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="sendQuickPrompt('What is currently visible in this camera view? Describe the scene.')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            👁️ Describe Active Scene
+          </button>
+          <button onclick="sendQuickPrompt('Did anyone enter or is anyone moving in the current camera view?')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            🚶 Check Person Activity
+          </button>
+          <button onclick="sendQuickPrompt('Are there any vehicles or traffic moving in the current footage?')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            🚗 Check Vehicle Movement
+          </button>
+          <button onclick="sendQuickPrompt('Perform an immediate safety and incident scan on this camera')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            🚨 Safety & Incident Scan
+          </button>
+          <button onclick="sendQuickPrompt('Report camera telemetry and stream FPS health')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+            📊 Telemetry & Health
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+
+    <!-- RIGHT: AGENT REASONING TIMELINE & CHAT (5 Columns) -->
+    <section class="lg:col-span-5 flex flex-col h-[760px] bg-edge-card border border-edge-border rounded-xl shadow-2xl overflow-hidden">
+      
+      <!-- Chat Header -->
+      <div class="p-3.5 bg-slate-900/80 border-b border-edge-border flex items-center justify-between">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-2.5 h-2.5 rounded-full bg-blue-500 pulse-dot"></div>
+          <div>
+            <h2 class="text-sm font-bold text-white">Agent Reasoning Timeline</h2>
+            <p class="text-[11px] text-slate-400">ReAct Loop &bull; Dynamic Temporal Querying</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="clearChat()" class="text-xs text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800 transition" title="Clear Chat History">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages Timeline (Scrollable) -->
+      <div id="chat-stream" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- Welcome Message -->
+        <div class="flex items-start space-x-3 text-xs leading-relaxed">
+          <div class="w-7 h-7 rounded-md bg-blue-600/20 border border-blue-500/40 flex-shrink-0 flex items-center justify-center text-blue-400">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-slate-800/70 border border-edge-border p-3.5 rounded-xl max-w-[90%] space-y-2">
+            <p class="text-slate-200">Hello! I am your <strong>Edge Surveillance Agent</strong> connected directly to this live CCTV video stream buffer.</p>
+            <p class="text-slate-400">Whenever you switch cameras or input an RTSP link, memory slots are wiped automatically so I only answer based on the <strong>new camera footage</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Thinking Indicator (hidden by default) -->
+      <div id="thinking-card" class="hidden px-4 py-2 bg-slate-900/70 border-t border-edge-border text-xs text-blue-400 flex items-center space-x-2 font-mono">
+        <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+        <span id="thinking-step">Agent is reasoning over frames...</span>
+      </div>
+
+      <!-- User Chat Input Box -->
+      <div class="p-3 bg-slate-900/90 border-t border-edge-border">
+        <form id="chat-form" onsubmit="handleSend(event)" class="flex items-center space-x-2">
+          <input
+            id="chat-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Ask about the active camera (e.g. 'What is happening right now?')..."
+            class="flex-1 bg-slate-800/80 border border-slate-700 rounded-lg px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 font-sans"
+          />
+          <button
+            type="submit"
+            id="send-btn"
+            class="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition"
+          >
+            <span>Send</span>
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+      </div>
+
+    </section>
+
+  </main>
+
+
+  <!-- MODAL: CAMERA SOURCE SWITCHER -->
+  <div id="source-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-edge-card border border-edge-border rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-edge-border pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-blue-400"></i>
+          Select Camera Source
+        </h3>
+        <button onclick="toggleSourceModal()" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Preset Scenarios -->
+      <div class="space-y-2">
+        <label class="text-xs font-semibold text-slate-300">Surveillance Preset Scenarios</label>
+        <div id="preset-list" class="space-y-1.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Webcam / Device 0 -->
+      <div class="pt-2 border-t border-edge-border">
+        <label class="text-xs font-semibold text-slate-300 mb-1.5 block">Local Hardware Camera</label>
+        <button onclick="switchStream('webcam', '0')" class="w-full text-left bg-slate-800 hover:bg-slate-700 border border-edge-border p-2.5 rounded-lg text-xs text-slate-200 flex items-center justify-between transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="webcam" class="w-4 h-4 text-emerald-400"></i>
+            Webcam (Device Index 0)
+          </span>
+          <span class="text-[10px] text-slate-400">USB / Built-in</span>
+        </button>
+      </div>
+
+      <!-- RTSP IP Camera -->
+      <div class="pt-2 border-t border-edge-border space-y-1.5">
+        <label class="text-xs font-semibold text-slate-300">RTSP / Network IP Camera URL</label>
+        <p class="text-[10px] text-slate-400">Tip: Memory slots will reset immediately and stream over TCP.</p>
+        <div class="flex gap-2">
+          <input id="rtsp-url-input" type="text" placeholder="rtsp://admin:pass@192.168.1.50:554/stream" class="flex-1 bg-slate-800 border border-edge-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 font-mono" />
+          <button onclick="submitRTSP()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Connect</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- MODAL: IMAGE LIGHTBOX -->
+  <div id="image-modal" onclick="closeImageModal()" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-6 cursor-pointer">
+    <div class="max-w-3xl max-h-[85vh] bg-slate-900 border border-slate-700 rounded-xl p-2 shadow-2xl relative" onclick="event.stopPropagation()">
+      <img id="lightbox-img" src="" alt="Sampled Frame Token" class="w-full h-auto rounded-lg object-contain max-h-[75vh]" />
+      <div class="p-2 text-center text-xs font-mono text-slate-300 flex justify-between items-center">
+        <span>Sampled Visual Token Evidence (SigLIP 384x384)</span>
+        <button onclick="closeImageModal()" class="text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800">Close</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- CLIENT JAVASCRIPT LOGIC -->
+  <script>
+    let ws = null;
+
+    // Initialize Lucide Icons
+    function updateIcons() {
+      lucide.createIcons();
+    }
+
+    // Live clock ticker
+    setInterval(() => {
+      const now = new Date();
+      document.getElementById('overlay-timestamp').textContent = now.toLocaleTimeString();
+    }, 1000);
+
+    // WebSocket Connection Handling
+    function initWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/chat`;
+
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        console.log('[WS] Connected to Edge Agent server');
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        handleAgentMessage(data);
+      };
+
+      ws.onclose = () => {
+        console.warn('[WS] Disconnected. Reconnecting in 2s...');
+        setTimeout(initWebSocket, 2000);
+      };
+
+      ws.onerror = (err) => {
+        console.error('[WS Error]', err);
+      };
+    }
+
+    let currentThoughtBox = null;
+
+    function handleAgentMessage(data) {
+      const stream = document.getElementById('chat-stream');
+      const thinkingCard = document.getElementById('thinking-card');
+      const thinkingStep = document.getElementById('thinking-step');
+
+      if (data.type === 'thought') {
+        thinkingCard.classList.remove('hidden');
+        thinkingStep.textContent = data.step;
+
+        if (!currentThoughtBox) {
+          currentThoughtBox = document.createElement('div');
+          currentThoughtBox.className = "text-xs bg-slate-900/60 border border-slate-800 p-3 rounded-lg space-y-1.5 font-mono text-slate-300";
+          currentThoughtBox.innerHTML = `
+            <div class="flex items-center justify-between text-blue-400 font-semibold mb-1 cursor-pointer" onclick="toggleCollapsible(this)">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                Agent Reasoning Steps
+              </span>
+              <span class="text-[10px] text-slate-500 font-sans">[Click to Toggle]</span>
+            </div>
+            <div class="thought-content space-y-1 pl-2 border-l border-blue-500/30"></div>
+          `;
+          stream.appendChild(currentThoughtBox);
+        }
+        const contentDiv = currentThoughtBox.querySelector('.thought-content');
+        const p = document.createElement('p');
+        p.className = "text-slate-400";
+        p.textContent = `• ${data.step}`;
+        contentDiv.appendChild(p);
+        stream.scrollTop = stream.scrollHeight;
+        updateIcons();
+      }
+      else if (data.type === 'tool_exec') {
+        if (currentThoughtBox) {
+          const contentDiv = currentThoughtBox.querySelector('.thought-content');
+          const badge = document.createElement('div');
+          badge.className = "mt-1 inline-block px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px]";
+          badge.innerHTML = `🛠️ <strong>Tool:</strong> <code>${data.tool}</code> (${data.window || 'Active Buffer'})`;
+          contentDiv.appendChild(badge);
+        }
+      }
+      else if (data.type === 'evidence') {
+        if (data.frames && data.frames.length > 0) {
+          const evidenceDiv = document.createElement('div');
+          evidenceDiv.className = "bg-slate-900/80 border border-edge-border p-3 rounded-xl space-y-2";
+          evidenceDiv.innerHTML = `
+            <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
+              <i data-lucide="image" class="w-3.5 h-3.5 text-blue-400"></i>
+              Sampled Visual Token Evidence (${data.frames.length} frames)
+            </div>
+            <div class="grid grid-cols-4 gap-2"></div>
+          `;
+          const grid = evidenceDiv.querySelector('.grid');
+          data.frames.forEach((b64, idx) => {
+            const imgContainer = document.createElement('div');
+            imgContainer.className = "relative rounded overflow-hidden border border-slate-700/60 aspect-video cursor-pointer hover:border-blue-400 transition";
+            imgContainer.onclick = () => openImageModal(b64);
+            imgContainer.innerHTML = `
+              <img src="${b64}" class="w-full h-full object-cover" />
+              <span class="absolute bottom-1 right-1 bg-black/70 text-[9px] px-1 rounded text-white font-mono">T${idx+1}</span>
+            `;
+            grid.appendChild(imgContainer);
+          });
+          stream.appendChild(evidenceDiv);
+          stream.scrollTop = stream.scrollHeight;
+          updateIcons();
+        }
+      }
+      else if (data.type === 'answer') {
+        thinkingCard.classList.add('hidden');
+        const answerDiv = document.createElement('div');
+        answerDiv.className = "flex items-start space-x-3 text-xs leading-relaxed";
+        answerDiv.innerHTML = `
+          <div class="w-7 h-7 rounded-md bg-blue-600/20 border border-blue-500/40 flex-shrink-0 flex items-center justify-center text-blue-400">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-blue-950/20 border border-blue-500/30 p-3.5 rounded-xl max-w-[90%] space-y-1.5">
+            <div class="text-slate-100 font-sans leading-relaxed whitespace-pre-wrap">${formatMarkdown(data.content)}</div>
+            ${data.window ? `<div class="text-[10px] text-slate-400 font-mono mt-1 pt-1 border-t border-slate-700/50">Analysis Window: ${data.window}</div>` : ''}
+          </div>
+        `;
+        stream.appendChild(answerDiv);
+        stream.scrollTop = stream.scrollHeight;
+        updateIcons();
+      }
+      else if (data.type === 'camera_switched') {
+        const alertCard = document.createElement('div');
+        alertCard.className = "p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs space-y-1 text-amber-300";
+        alertCard.innerHTML = `
+          <div class="flex items-center gap-1.5 font-bold">
+            <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-400"></i>
+            <span>Camera Switched & Memory Slots Cleared</span>
+          </div>
+          <p class="text-[11px] text-slate-300">${data.message}</p>
+        `;
+        stream.appendChild(alertCard);
+        stream.scrollTop = stream.scrollHeight;
+        if (data.source) {
+          document.getElementById('active-source-name').textContent = data.source;
+        }
+        reloadStream();
+        updateIcons();
+      }
+      else if (data.type === 'done') {
+        thinkingCard.classList.add('hidden');
+        currentThoughtBox = null;
+        document.getElementById('send-btn').disabled = false;
+        document.getElementById('chat-input').disabled = false;
+        document.getElementById('chat-input').focus();
+      }
+      else if (data.type === 'system') {
+        if (data.source) {
+          document.getElementById('active-source-name').textContent = data.source;
+        }
+      }
+    }
+
+    // Markdown lightweight helper
+    function formatMarkdown(text) {
+      if (!text) return '';
+      return text
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/`([^`]+)`/g, '<code class="bg-slate-800 px-1 py-0.5 rounded text-blue-300 font-mono text-[11px]">$1</code>');
+    }
+
+    function toggleCollapsible(header) {
+      const content = header.nextElementSibling;
+      content.classList.toggle('hidden');
+    }
+
+    // Submit Chat
+    function handleSend(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+      appendUserMessage(text);
+      input.value = '';
+      document.getElementById('send-btn').disabled = true;
+
+      ws.send(JSON.stringify({
+        action: "query",
+        query: text
+      }));
+    }
+
+    function sendQuickPrompt(prompt) {
+      const input = document.getElementById('chat-input');
+      input.value = prompt;
+      handleSend();
+    }
+
+    function appendUserMessage(text) {
+      const stream = document.getElementById('chat-stream');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = "flex items-start justify-end space-x-2 text-xs";
+      msgDiv.innerHTML = `
+        <div class="bg-blue-600 text-white p-3 rounded-xl max-w-[85%] font-medium">
+          ${text}
+        </div>
+      `;
+      stream.appendChild(msgDiv);
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function clearChat() {
+      const stream = document.getElementById('chat-stream');
+      stream.innerHTML = '';
+    }
+
+    // Stream error / reload
+    function handleStreamError(img) {
+      img.src = "/video_feed?t=" + new Date().getTime();
+    }
+    function reloadStream() {
+      const img = document.getElementById('live-video');
+      img.src = "/video_feed?t=" + new Date().getTime();
+    }
+
+    // Poll Telemetry & Status
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        
+        document.getElementById('telemetry-device').textContent = (data.device || 'CPU').toUpperCase();
+        document.getElementById('active-source-name').textContent = data.active_source || 'Camera 0';
+
+        if (data.stats) {
+          const buffered = data.stats.buffered_seconds ? data.stats.buffered_seconds.toFixed(1) : 0;
+          const count = data.stats.buffered_frames || 0;
+          const err = data.stats.error ? ` [${data.stats.error}]` : '';
+          document.getElementById('buffer-stats').textContent = `Buffered: ${buffered}s (${count} frames)${err}`;
+        }
+      } catch (err) {}
+    }
+    setInterval(pollStatus, 2500);
+
+    // Source Switching
+    async function fetchSources() {
+      try {
+        const res = await fetch('/api/sources');
+        const data = await res.json();
+        const list = document.getElementById('preset-list');
+        list.innerHTML = '';
+
+        (data.presets || []).forEach(p => {
+          const btn = document.createElement('button');
+          btn.className = "w-full text-left bg-slate-800 hover:bg-slate-700 border border-edge-border p-2.5 rounded-lg text-xs text-slate-200 flex items-center justify-between transition";
+          btn.onclick = () => switchStream('preset', p.id);
+          btn.innerHTML = `
+            <span>${p.label}</span>
+            <span class="text-[10px] text-blue-400 font-mono">Select</span>
+          `;
+          list.appendChild(btn);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function switchStream(sourceType, value) {
+      toggleSourceModal();
+      try {
+        const res = await fetch('/api/stream/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source_type: sourceType, value: value })
+        });
+        const data = await res.json();
+        if (data.success) {
+          reloadStream();
+          pollStatus();
+        }
+      } catch (e) {
+        alert('Failed to switch source: ' + e);
+      }
+    }
+
+    async function clearMemorySlots() {
+      try {
+        const res = await fetch('/api/memory/clear', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          reloadStream();
+          pollStatus();
+        }
+      } catch (e) {
+        alert('Failed to clear memory: ' + e);
+      }
+    }
+
+    function submitRTSP() {
+      let url = document.getElementById('rtsp-url-input').value.trim();
+      if (!url) return;
+      if (url.toLowerCase().startsWith('rstp://')) {
+        url = 'rtsp://' + url.slice(7);
+      }
+      switchStream('rtsp', url);
+    }
+
+    function toggleSourceModal() {
+      const modal = document.getElementById('source-modal');
+      modal.classList.toggle('hidden');
+      if (!modal.classList.contains('hidden')) {
+        fetchSources();
+      }
+    }
+
+    // Lightbox
+    function openImageModal(b64) {
+      const modal = document.getElementById('image-modal');
+      const img = document.getElementById('lightbox-img');
+      img.src = b64;
+      modal.classList.remove('hidden');
+    }
+    function closeImageModal() {
+      document.getElementById('image-modal').classList.add('hidden');
+    }
+
+    // Init on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateIcons();
+      initWebSocket();
+      pollStatus();
+      fetchSources();
+    });
+  </script>
+</body>
+</html>

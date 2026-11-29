@@ -36,7 +36,10 @@ class RecurrentVideoSLM(nn.Module):
 
         # Hardware & Precision Configuration
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.compute_dtype = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else torch.float16
+        if self.device.type == "cuda":
+            self.compute_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        else:
+            self.compute_dtype = torch.float32
 
         # 1. Tokenizer & SLM
         self.tokenizer = AutoTokenizer.from_pretrained(slm_model_name)
@@ -198,10 +201,16 @@ class RecurrentVideoSLM(nn.Module):
 
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
         text_embeds = self.slm.get_input_embeddings()(inputs.input_ids)
-        inputs_embeds = torch.cat([memory.to(text_embeds.dtype), text_embeds], dim=1)
+        if self.device.type == "cpu":
+            inputs_embeds = torch.cat([memory.float(), text_embeds.float()], dim=1)
+        else:
+            inputs_embeds = torch.cat([memory.to(text_embeds.dtype), text_embeds], dim=1)
 
         mem_mask = torch.ones((1, self.num_slots), device=self.device, dtype=torch.long)
         attention_mask = torch.cat([mem_mask, inputs.attention_mask], dim=1)
+
+        eos_ids = [self.tokenizer.eos_token_id, 151645, 151643]
+        eos_ids = list(set([t for t in eos_ids if t is not None]))
 
         output_ids = self.slm.generate(
             inputs_embeds=inputs_embeds,
@@ -210,7 +219,7 @@ class RecurrentVideoSLM(nn.Module):
             temperature=temperature if do_sample else 1.0,
             do_sample=do_sample,
             pad_token_id=self.tokenizer.pad_token_id,
-            eos_token_id=self.tokenizer.eos_token_id,
+            eos_token_id=eos_ids,
             use_cache=True
         )
 
@@ -265,8 +274,12 @@ class RecurrentVideoSLM(nn.Module):
 
             # State 3: Qwen2.5 LoRA Adapters
             if "slm_lora" in ckpt:
-                set_peft_model_state_dict(self.slm, ckpt["slm_lora"])
-                print(" -> Injected Qwen2.5 LoRA adapter weights.")
+                # Filter to only genuine LoRA adapter parameters (ignore any frozen base layer weights)
+                lora_dict = {k: v for k, v in ckpt["slm_lora"].items() if "lora_" in k}
+                if not lora_dict:
+                    lora_dict = ckpt["slm_lora"]
+                set_peft_model_state_dict(self.slm, lora_dict)
+                print(f" -> Injected Qwen2.5 LoRA adapter weights ({len(lora_dict)} tensors).")
 
             print("Successfully restored all three states from single package!")
             return

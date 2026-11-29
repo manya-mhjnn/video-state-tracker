@@ -13,10 +13,12 @@ venv/
 *.bin
 *.safetensors
 *.pth
+*.tar
 checkpoints/
 checkpoints_recurrent_vlm/
 my_surveillance_slm_checkpoint/
 recurrent_vlm_final_weights/
+recurrent_vlm_standalone_weights/
 
 # OS
 .DS_Store
