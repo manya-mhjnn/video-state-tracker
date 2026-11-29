@@ -135,8 +135,8 @@ class VideoSLMPredictor:
         # Clean any stray CJK/Chinese characters that occasionally slip into base Qwen outputs
         import re
         cleaned_answer = re.sub(r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+', '', answer).strip()
-        if cleaned_answer and not any(cleaned_answer.lower().startswith(p) for p in ["in this", "there is", "the video", "a ", "the "]):
-            cleaned_answer = f"In this video, {cleaned_answer.lstrip(', ')}"
+        # Remove any leading numbered list markers like "1.", "20:", "A."
+        cleaned_answer = re.sub(r'^(?:\d+[\.:\)]|[A-E][\.:\)])\s*', '', cleaned_answer).strip()
         final_answer = cleaned_answer if cleaned_answer else answer
         print(f"[Predictor] Question: '{question}' -> Final Answer: '{final_answer}'")
         return final_answer
