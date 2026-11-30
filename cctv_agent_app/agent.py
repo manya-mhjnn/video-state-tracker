@@ -222,10 +222,6 @@ class CCTVSurveillanceAgent:
         if len(frames) < 2:
             return "Current camera stream shows static monitoring conditions. Insufficient temporal frames buffered yet."
 
-        current_src = str(self.stream_buffer.source).lower()
-        is_preset_shop = current_src.endswith("test_cctv_shop.mp4")
-        is_preset_complex = current_src.endswith("test_cctv_complex.mp4")
-
         H, W = frames[0].shape[:2]
         q_lower = query.lower()
 

@@ -127,27 +127,28 @@ class EdgeAppState:
         self.monitor_task: Optional[asyncio.Task] = None
 
     def initialize(self):
-        shop_path = os.path.join(CURRENT_DIR, "test_cctv_shop.mp4")
-        complex_path = os.path.join(CURRENT_DIR, "test_cctv_complex.mp4")
-        simple_path = os.path.join(CURRENT_DIR, "test_cctv.mp4")
+        buf_cfg = self.config.get("stream", {})
+        default_source = buf_cfg.get("source", 0)
 
-        default_source = shop_path if os.path.exists(shop_path) else (
-            complex_path if os.path.exists(complex_path) else (
-                simple_path if os.path.exists(simple_path) else 0
-            )
-        )
+        # Convert numeric string to int if webcam index
+        if isinstance(default_source, str) and default_source.isdigit():
+            default_source = int(default_source)
+
         self.active_source = default_source
-        self.active_source_label = os.path.basename(str(default_source)) if isinstance(default_source, str) else "Webcam 0"
+        if isinstance(default_source, int):
+            self.active_source_label = f"Webcam (Device {default_source})"
+        elif str(default_source).startswith(("rtsp://", "rtsps://", "http://", "https://")):
+            self.active_source_label = f"Stream ({str(default_source)[:28]}...)"
+        else:
+            self.active_source_label = os.path.basename(str(default_source))
 
         # Initialize Stream Buffer
-        buf_cfg = self.config.get("stream", {})
         self.stream_buffer = CCTVStreamBuffer(
             source=self.active_source,
             buffer_duration_sec=buf_cfg.get("buffer_duration_sec", 30),
             sample_fps=buf_cfg.get("sample_fps", 2.0),
             image_size=buf_cfg.get("image_size", 384)
         )
-        self.stream_buffer.start()
 
         # Initialize Agent
         model_cfg = self.config.get("model", {})
@@ -160,6 +161,9 @@ class EdgeAppState:
             num_slots=model_cfg.get("num_slots", 64),
             load_in_4bit=model_cfg.get("load_in_4bit", True)
         )
+
+        # Start capturing after model is fully loaded in memory
+        self.stream_buffer.start()
         print(f"[EdgeServer] Initialized stream source: {self.active_source_label}")
         print(f"[EdgeServer] Checkpoint detected: {ckpt or 'None (Dynamic CV / Simulation mode)'}")
 
@@ -290,17 +294,15 @@ def get_status():
 
 @app.get("/api/sources")
 def get_sources():
-    shop_path = os.path.join(CURRENT_DIR, "test_cctv_shop.mp4")
-    complex_path = os.path.join(CURRENT_DIR, "test_cctv_complex.mp4")
-    simple_path = os.path.join(CURRENT_DIR, "test_cctv.mp4")
-
+    # Return any user-provided video files found in the application directory
     presets = []
-    if os.path.exists(shop_path):
-        presets.append({"id": "shop", "label": "🏪 Retail / Shop CCTV (Wall Mount)", "path": shop_path})
-    if os.path.exists(complex_path):
-        presets.append({"id": "complex", "label": "🚗💥 Traffic Collision & Pedestrians", "path": complex_path})
-    if os.path.exists(simple_path):
-        presets.append({"id": "simple", "label": "🚗 Single Vehicle Roadway", "path": simple_path})
+    for f in sorted(os.listdir(CURRENT_DIR)):
+        if f.endswith((".mp4", ".avi", ".mkv", ".mov")):
+            presets.append({
+                "id": f,
+                "label": f"📹 {f}",
+                "path": os.path.join(CURRENT_DIR, f)
+            })
 
     return {
         "presets": presets,
@@ -309,19 +311,12 @@ def get_sources():
 
 @app.post("/api/stream/connect")
 async def connect_stream(req: ConnectRequest):
-    shop_path = os.path.join(CURRENT_DIR, "test_cctv_shop.mp4")
-    complex_path = os.path.join(CURRENT_DIR, "test_cctv_complex.mp4")
-    simple_path = os.path.join(CURRENT_DIR, "test_cctv.mp4")
-
     if req.source_type == "preset":
-        if req.value == "shop" and os.path.exists(shop_path):
-            state.switch_source(shop_path, "Shop CCTV")
-        elif req.value == "complex" and os.path.exists(complex_path):
-            state.switch_source(complex_path, "Traffic Collision")
-        elif req.value == "simple" and os.path.exists(simple_path):
-            state.switch_source(simple_path, "Simple Roadway")
+        target_path = os.path.join(CURRENT_DIR, req.value) if req.value else ""
+        if target_path and os.path.exists(target_path):
+            state.switch_source(target_path, os.path.basename(target_path))
         else:
-            raise HTTPException(status_code=400, detail="Invalid preset requested")
+            raise HTTPException(status_code=400, detail="Requested video file does not exist")
     elif req.source_type == "webcam":
         device_id = int(req.value) if req.value and req.value.isdigit() else 0
         state.switch_source(device_id, f"Webcam (Device {device_id})")

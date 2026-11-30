@@ -23,13 +23,7 @@ An intelligent agentic surveillance application connected directly to a live CCT
 pip install -r requirements.txt
 ```
 
-### 2. (Optional) Generate a Synthetic CCTV Test Video
-If you don't have an RTSP camera stream handy, generate a test surveillance video:
-```bash
-python mock_stream.py --output test_cctv.mp4 --duration 30
-```
-
-### 3. Launch the Application
+### 2. Launch the Application
 Start the high-performance FastAPI & WebSocket edge server:
 ```bash
 # Using the turnkey launch script:
@@ -40,11 +34,11 @@ python server.py --host 0.0.0.0 --port 8000
 ```
 Open your browser at `http://localhost:8000` (or `http://<lan-ip>:8000` from another device on your network).
 
-### 4. Connect to Camera
+### 3. Connect to Camera
 1. In the left sidebar, choose your stream source:
    - **Webcam (Device 0)** for your laptop/USB camera.
    - **RTSP / IP Camera URL** (e.g. `rtsp://admin:password@192.168.1.100:554/stream1`).
-   - **Local Video File** (e.g. `test_cctv.mp4`).
+   - **Local Video File** (e.g. `/path/to/surveillance_video.mp4`).
 2. Click **▶ Connect**.
 3. Ask questions in the chat window, such as:
    - *"Did any vehicle drive by in the last 15 seconds?"*

@@ -254,9 +254,9 @@
         </button>
       </div>
 
-      <!-- Preset Scenarios -->
-      <div class="space-y-2">
-        <label class="text-xs font-semibold text-slate-300">Surveillance Preset Scenarios</label>
+      <!-- Preset Scenarios (Visible only if custom videos are present) -->
+      <div id="preset-container" class="space-y-2 hidden">
+        <label class="text-xs font-semibold text-slate-300">Available Video Streams</label>
         <div id="preset-list" class="space-y-1.5">
           <!-- Populated by JS -->
         </div>
@@ -549,18 +549,24 @@
         const res = await fetch('/api/sources');
         const data = await res.json();
         const list = document.getElementById('preset-list');
+        const container = document.getElementById('preset-container');
         list.innerHTML = '';
 
-        (data.presets || []).forEach(p => {
-          const btn = document.createElement('button');
-          btn.className = "w-full text-left bg-slate-800 hover:bg-slate-700 border border-edge-border p-2.5 rounded-lg text-xs text-slate-200 flex items-center justify-between transition";
-          btn.onclick = () => switchStream('preset', p.id);
-          btn.innerHTML = `
-            <span>${p.label}</span>
-            <span class="text-[10px] text-blue-400 font-mono">Select</span>
-          `;
-          list.appendChild(btn);
-        });
+        if (data.presets && data.presets.length > 0) {
+          container.classList.remove('hidden');
+          data.presets.forEach(p => {
+            const btn = document.createElement('button');
+            btn.className = "w-full text-left bg-slate-800 hover:bg-slate-700 border border-edge-border p-2.5 rounded-lg text-xs text-slate-200 flex items-center justify-between transition";
+            btn.onclick = () => switchStream('preset', p.id);
+            btn.innerHTML = `
+              <span>${p.label}</span>
+              <span class="text-[10px] text-blue-400 font-mono">Select</span>
+            `;
+            list.appendChild(btn);
+          });
+        } else {
+          container.classList.add('hidden');
+        }
       } catch (err) {
         console.error(err);
       }
