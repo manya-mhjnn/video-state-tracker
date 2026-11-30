@@ -30,9 +30,15 @@ python mock_stream.py --output test_cctv.mp4 --duration 30
 ```
 
 ### 3. Launch the Application
+Start the high-performance FastAPI & WebSocket edge server:
 ```bash
-streamlit run app.py
+# Using the turnkey launch script:
+./start_edge_server.sh
+
+# Or directly with Python:
+python server.py --host 0.0.0.0 --port 8000
 ```
+Open your browser at `http://localhost:8000` (or `http://<lan-ip>:8000` from another device on your network).
 
 ### 4. Connect to Camera
 1. In the left sidebar, choose your stream source:

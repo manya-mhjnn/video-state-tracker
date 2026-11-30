@@ -58,6 +58,11 @@ class CCTVSurveillanceAgent:
         )
 
     def _init_predictor(self, checkpoint_dir, slm_model_name, vision_model_name, num_slots, load_in_4bit):
+        if not checkpoint_dir:
+            print("Note: No checkpoint specified. Running in Agent Dynamic Computer Vision mode.")
+            self.is_model_loaded = False
+            return
+
         try:
             from src.inference.predictor import VideoSLMPredictor
             print(f"Loading Recurrent Video-SLM on {self.device}...")

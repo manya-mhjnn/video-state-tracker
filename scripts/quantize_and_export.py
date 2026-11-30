@@ -63,10 +63,38 @@ def main():
     )
     print(f"INT8 Quantization completed in {time.time() - t0:.1f}s")
 
-    print(f"\n=== Step 5: Testing Verification Inference ===")
-    dummy_video = torch.zeros(1, 8, 3, 384, 384)
-    dummy_timestamps = torch.linspace(0.0, 1.0, 8).unsqueeze(0)
-    prompt = "<|im_start|>system\nYou are an AI CCTV assistant.<|im_end|>\n<|im_start|>user\nWhat do you see?<|im_end|>\n<|im_start|>assistant\n"
+    print(f"\n=== Step 5: Repacking QLinear Biases and Standard Parameters to Float32 ===")
+    from torch.ao.nn.quantized.dynamic.modules.linear import Linear as QLinear
+    model.compute_dtype = torch.float32
+
+    if hasattr(model, "vision_encoder"):
+        model.vision_encoder = model.vision_encoder.float()
+    if hasattr(model, "memory_cell"):
+        model.memory_cell = model.memory_cell.float()
+
+    qlinear_count = 0
+    param_count = 0
+    for name, module in model.slm.named_modules():
+        if isinstance(module, QLinear):
+            w, b = module._weight_bias()
+            if b is not None and b.dtype != torch.float32:
+                module.set_weight_bias(w, b.float())
+                qlinear_count += 1
+        else:
+            for p in module.parameters(recurse=False):
+                if p.is_floating_point() and p.dtype != torch.float32:
+                    p.data = p.data.float()
+                    param_count += 1
+            for buf in module.buffers(recurse=False):
+                if buf.is_floating_point() and buf.dtype != torch.float32:
+                    buf.data = buf.data.float()
+
+    print(f"Repacked {qlinear_count} QLinear biases and {param_count} parameters to Float32 for robust CPU execution.")
+
+    print(f"\n=== Step 6: Testing Verification Inference ===")
+    dummy_video = torch.zeros(1, 4, 3, 384, 384, dtype=torch.float32)
+    dummy_timestamps = torch.linspace(0.0, 1.0, 4).unsqueeze(0)
+    prompt = "<|im_start|>system\nAnswer the surveillance question concisely.<|im_end|>\n<|im_start|>user\nQuestion: What do you see?\nAnswer:<|im_end|>\n<|im_start|>assistant\n"
     
     t0 = time.time()
     print("Generating test tokens...")
@@ -82,7 +110,7 @@ def main():
     except Exception as e:
         print(f"Warning during test generation: {e}")
 
-    print(f"\n=== Step 6: Saving Quantized Model to {output_pt} ===")
+    print(f"\n=== Step 7: Saving Quantized Model to {output_pt} ===")
     t0 = time.time()
     # Save the complete self-contained quantized model
     torch.save(model, output_pt)
